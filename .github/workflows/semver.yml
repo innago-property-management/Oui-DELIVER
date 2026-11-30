@@ -76,7 +76,11 @@ jobs:
               echo "Current branch (raw): $BRANCH_RAW"
               BRANCH_SANITIZED=$(echo "$BRANCH_RAW" | tr '[:upper:]' '[:lower:]' | sed -E 's/[^a-z0-9\/-]+/-/g' | sed -E 's/^-+|-+$//g' | sed -E 's/\/+/-/g')
               echo "Current branch (sanitized): $BRANCH_SANITIZED"
-              export VERSION="$NEW_TAG-feat-${BRANCH_SANITIZED}-${{ github.run_number }}"
+              PREFIX="$NEW_TAG-feat-"
+              SUFFIX="-${{ github.run_number }}"
+              # Charts write the tag into k8s labels, which cap at 63 bytes
+              BRANCH_SANITIZED=$(echo "${BRANCH_SANITIZED:0:$((63 - ${#PREFIX} - ${#SUFFIX}))}" | sed -E 's/-+$//')
+              export VERSION="$PREFIX${BRANCH_SANITIZED}$SUFFIX"
               export ASSEMBLY_VERSION="$NEW_TAG.${{ github.run_number }}"
             fi
           else
