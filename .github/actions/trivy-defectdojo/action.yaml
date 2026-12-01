@@ -1,0 +1,63 @@
+name: Trivy scan and DefectDojo upload
+description: Scans a pushed container image with Trivy and reimports the SARIF report into DefectDojo. Reports only unless exit-code is '1'.
+
+inputs:
+  image-ref:
+    description: Full image reference to scan (registry/name:tag)
+    required: true
+  severity:
+    description: Comma-separated severities to report
+    required: false
+    default: HIGH,CRITICAL
+  exit-code:
+    description: Trivy exit code when findings exist ('0' reports only, '1' fails the job)
+    required: false
+    default: '0'
+  engagement-name:
+    description: DefectDojo engagement name; defaults to the repository name
+    required: false
+    default: ''
+  dd-url:
+    description: DefectDojo base URL (pass secrets.DEFECTDOJO_URL); the upload is skipped when empty
+    required: false
+    default: ''
+  dd-api-key:
+    description: DefectDojo API key (pass secrets.DEFECTDOJO_API_KEY); the upload is skipped when empty
+    required: false
+    default: ''
+
+runs:
+  using: composite
+  steps:
+    - name: Run Trivy vulnerability scanner
+      uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25  # v0.36.0
+      with:
+        image-ref: ${{ inputs.image-ref }}
+        format: sarif
+        output: trivy.sarif
+        exit-code: ${{ inputs.exit-code }}
+        severity: ${{ inputs.severity }}
+        ignore-unfixed: true
+
+    - name: Upload Trivy results to DefectDojo
+      if: always()
+      shell: bash
+      env:
+        DD_URL: ${{ inputs.dd-url }}
+        DD_API_KEY: ${{ inputs.dd-api-key }}
+        ENGAGEMENT: ${{ inputs.engagement-name || github.event.repository.name }}
+      run: |
+        if [[ ! -f trivy.sarif || -z "${DD_URL:-}" || -z "${DD_API_KEY:-}" ]]; then
+          echo "Skipping DefectDojo upload: no SARIF report or DefectDojo credentials."
+          exit 0
+        fi
+        curl -sf -X POST "${DD_URL}/api/v2/reimport-scan/" \
+          -H "Authorization: Token ${DD_API_KEY}" \
+          -F "scan_type=SARIF" \
+          -F "file=@trivy.sarif" \
+          -F "product_name=Innago — Containers" \
+          -F "product_type_name=Innago" \
+          -F "engagement_name=${ENGAGEMENT}" \
+          -F "auto_create_context=true" \
+          -F "close_old_findings=true" \
+          || echo "::warning::DefectDojo upload failed for engagement ${ENGAGEMENT}"
