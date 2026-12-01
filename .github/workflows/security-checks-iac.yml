@@ -1,0 +1,49 @@
+name: security-checks-iac
+
+on:
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      directory:
+        description: "Directory to scan (default: repo root)"
+        required: false
+        type: string
+        default: '.'
+
+permissions:
+  contents: read
+
+jobs:
+  checkov:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+
+      - name: Checkov IaC scan
+        id: checkov
+        uses: bridgecrewio/checkov-action@6fa1a9a4e6e49c1e2c1fc5a0e498a53f12ead2ee # v12.3029.0
+        with:
+          directory: ${{ inputs.directory || '.' }}
+          framework: terraform
+          output_format: sarif
+          output_file_path: checkov.sarif
+          soft_fail: true
+
+      - name: Upload to DefectDojo
+        if: always()
+        env:
+          DD_URL: ${{ secrets.DEFECTDOJO_URL }}
+          DD_API_KEY: ${{ secrets.DEFECTDOJO_API_KEY }}
+        run: |
+          [[ -f checkov.sarif && -n "${DD_URL:-}" && -n "${DD_API_KEY:-}" ]] || exit 0
+          curl -sf -X POST "${DD_URL}/api/v2/reimport-scan/" \
+            -H "Authorization: Token ${DD_API_KEY}" \
+            -F "scan_type=SARIF" \
+            -F "file=@checkov.sarif" \
+            -F "product_name=Innago — IaC" \
+            -F "product_type_name=Innago" \
+            -F "engagement_name=${{ github.event.repository.name }}" \
+            -F "auto_create_context=true" \
+            -F "close_old_findings=true" \
+            || echo "::warning::DefectDojo upload failed for ${{ github.event.repository.name }}"
