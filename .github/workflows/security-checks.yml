@@ -38,6 +38,7 @@ jobs:
             -F "scan_type=SARIF" \
             -F "file=@semgrep.sarif" \
             -F "product_name=${{ github.event.repository.name }}" \
+            -F "product_type_name=Innago" \
             -F "engagement_name=${{ github.ref_name }}" \
             -F "auto_create_context=true" \
             -F "close_old_findings=true" || true
@@ -70,6 +71,7 @@ jobs:
               -F "scan_type=Gitleaks Scan" \
               -F "file=@gitleaks.json" \
               -F "product_name=${REPO_NAME}" \
+              -F "product_type_name=Innago" \
               -F "engagement_name=${{ github.ref_name }}" \
               -F "auto_create_context=true" || true
           fi
