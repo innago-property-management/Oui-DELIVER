@@ -311,8 +311,8 @@ jobs:
         with:
           image-ref: ghcr.io/${{ github.repository_owner }}/${{ matrix.image.imageName }}:${{ needs.version.outputs.version }}
           engagement-name: ${{ github.event.repository.name }}-${{ matrix.image.imageName }}
-          dd-url: ${{ secrets.DEFECTDOJO_URL }}
-          dd-api-key: ${{ secrets.DEFECTDOJO_API_KEY }}
+          dd-url: ${{ vars.DEFECTDOJO_URL }}
+          dd-api-key: ${{ vars.DEFECTDOJO_API_KEY }}
 
   update-argocd:
     runs-on: ubuntu-latest
