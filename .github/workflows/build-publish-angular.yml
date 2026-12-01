@@ -181,8 +181,8 @@ jobs:
         uses: innago-property-management/Oui-DELIVER/.github/actions/trivy-defectdojo@main
         with:
           image-ref: ghcr.io/${{ github.repository_owner }}/${{ inputs.imageName }}:${{ needs.version.outputs.version }}
-          dd-url: ${{ secrets.DEFECTDOJO_URL }}
-          dd-api-key: ${{ secrets.DEFECTDOJO_API_KEY }}
+          dd-url: ${{ vars.DEFECTDOJO_URL }}
+          dd-api-key: ${{ vars.DEFECTDOJO_API_KEY }}
 
       - name: Update ArgoCD
         if: inputs.imageName != ''
