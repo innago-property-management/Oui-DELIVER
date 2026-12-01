@@ -123,33 +123,13 @@ jobs:
           migrationsDockerfileContext: ${{ inputs.migrationsDockerfileContext }}
           migrationsDockerfilePath: ${{ inputs.migrationsDockerfilePath }}
 
-      - name: Run Trivy vulnerability scanner
+      - name: Trivy scan and DefectDojo upload
         if: inputs.imageName != ''
-        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25  # v0.36.0
+        uses: innago-property-management/Oui-DELIVER/.github/actions/trivy-defectdojo@main
         with:
-          image-ref: "ghcr.io/${{ github.repository_owner }}/${{ inputs.imageName }}:${{ needs.version.outputs.version }}"
-          format: 'sarif'
-          output: 'trivy.sarif'
-          exit-code: '0'
-          severity: 'HIGH,CRITICAL'
-          ignore-unfixed: true
-
-      - name: Upload Trivy results to DefectDojo
-        if: inputs.imageName != ''
-        env:
-          DD_URL: ${{ secrets.DEFECTDOJO_URL }}
-          DD_API_KEY: ${{ secrets.DEFECTDOJO_API_KEY }}
-        run: |
-          [[ -f trivy.sarif && -n "${DD_URL:-}" && -n "${DD_API_KEY:-}" ]] || exit 0
-          curl -sf -X POST "${DD_URL}/api/v2/reimport-scan/" \
-            -H "Authorization: Token ${DD_API_KEY}" \
-            -F "scan_type=SARIF" \
-            -F "file=@trivy.sarif" \
-            -F "product_name=Innago — Containers" \
-            -F "product_type_name=Innago" \
-            -F "engagement_name=${{ github.event.repository.name }}" \
-            -F "auto_create_context=true" \
-            -F "close_old_findings=true" || true
+          image-ref: ghcr.io/${{ github.repository_owner }}/${{ inputs.imageName }}:${{ needs.version.outputs.version }}
+          dd-url: ${{ secrets.DEFECTDOJO_URL }}
+          dd-api-key: ${{ secrets.DEFECTDOJO_API_KEY }}
 
       - name: Update ArgoCD
         if: inputs.imageName != ''
