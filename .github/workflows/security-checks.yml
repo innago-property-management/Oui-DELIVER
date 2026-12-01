@@ -29,8 +29,8 @@ jobs:
       - name: Upload to DefectDojo
         if: always()
         env:
-          DD_URL: ${{ secrets.DEFECTDOJO_URL }}
-          DD_API_KEY: ${{ secrets.DEFECTDOJO_API_KEY }}
+          DD_URL: ${{ vars.DEFECTDOJO_URL }}
+          DD_API_KEY: ${{ vars.DEFECTDOJO_API_KEY }}
         run: |
           [[ -f semgrep.sarif && -n "${DD_URL:-}" && -n "${DD_API_KEY:-}" ]] || exit 0
           curl -sf -X POST "${DD_URL}/api/v2/reimport-scan/" \
@@ -54,8 +54,8 @@ jobs:
         shell: bash
         env:
           GITHUB_TOKEN: ${{ secrets.githubToken }}
-          DD_URL: ${{ secrets.DEFECTDOJO_URL }}
-          DD_API_KEY: ${{ secrets.DEFECTDOJO_API_KEY }}
+          DD_URL: ${{ vars.DEFECTDOJO_URL }}
+          DD_API_KEY: ${{ vars.DEFECTDOJO_API_KEY }}
         run: |
           REPO_NAME=$(echo "${{ github.repository }}" | cut -d '/' -f 2)
           WORK_DIR="/__w/${{ github.repository_owner }}/${REPO_NAME}"
