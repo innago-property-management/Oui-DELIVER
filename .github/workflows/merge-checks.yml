@@ -52,6 +52,22 @@ jobs:
   security:
     uses: ./.github/workflows/security-checks.yml
     secrets: inherit
+  sast:
+    needs: [security]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          result="${{ needs.security.result }}"
+          if [[ "$result" == "success" || "$result" == "skipped" ]]; then exit 0; else exit 1; fi
+  secrets:
+    needs: [security]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          result="${{ needs.security.result }}"
+          if [[ "$result" == "success" || "$result" == "skipped" ]]; then exit 0; else exit 1; fi
   vulnerabilities:
     needs: [detect]
     if: needs.detect.outputs.deps_changed == 'true' || needs.detect.result != 'success'
