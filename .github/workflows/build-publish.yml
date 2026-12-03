@@ -217,6 +217,22 @@ on:
         description: "GitHub Actions runner label. Use a larger runner label to avoid OOM on large builds."
         type: string
         default: 'ubuntu-latest'
+      parallelImageBuild:
+        required: false
+        description: >-
+          Build, push, sign and scan the container image in its own job, in parallel with Build and Test,
+          instead of after it. ArgoCD is updated only after both jobs succeed, so a failing test still blocks
+          the deploy, but the image is pushed to the registry even if tests fail.
+        type: boolean
+        default: false
+      imageOnly:
+        required: false
+        description: >-
+          Skip build, tests, NuGet push and SBOM, and only build, push, sign and scan the image and update ArgoCD.
+          For an extra image built from a commit that another call in the same workflow already tested
+          (that call must be a `needs:` dependency of this one).
+        type: boolean
+        default: false
 
     secrets:
       githubToken:
@@ -274,7 +290,7 @@ jobs:
 
       - name: Build and Test
         # Skip on release for Docker-only repos (tests already passed in PR)
-        if: needs.detect.outputs.skip_tests != 'true'
+        if: needs.detect.outputs.skip_tests != 'true' && !inputs.imageOnly
         uses: innago-property-management/Oui-DELIVER/.github/actions/build-dotnet@main
         with:
           version: ${{ needs.version.outputs.version }}
@@ -292,7 +308,7 @@ jobs:
         # - No packages to publish that could break downstream consumers
         # - Docker image will be rebuilt anyway
         # Cost savings: ~2-5 min per deployment for services with test suites
-        if: needs.detect.outputs.skip_tests == 'true'
+        if: needs.detect.outputs.skip_tests == 'true' && !inputs.imageOnly
         shell: bash
         env:
           GHCR_USER: ${{ github.actor }}
@@ -307,17 +323,17 @@ jobs:
           dotnet build --configuration Release --no-restore
 
       - name: Push Nuget packages
-        if: (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/')) && needs.detect.outputs.has_nuget == 'true'
+        if: (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/')) && needs.detect.outputs.has_nuget == 'true' && !inputs.imageOnly
         uses: innago-property-management/Oui-DELIVER/.github/actions/push-nuget-packages@main
         with:
           pushToken: "${{ secrets.githubToken }}"
 
       - name: Generate SBOM
-        if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/')
+        if: (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/')) && !inputs.imageOnly
         uses: innago-property-management/Oui-DELIVER/.github/actions/generate-sbom-dotnet@main
 
       - name: Upload SBOMs
-        if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/')
+        if: (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/')) && !inputs.imageOnly
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           path: out/
@@ -325,7 +341,7 @@ jobs:
           name: 'build-artifact'
 
       - name: Publish Container Image
-        if: inputs.imageName != ''
+        if: inputs.imageName != '' && !inputs.parallelImageBuild
         uses: innago-property-management/Oui-DELIVER/.github/actions/build-publish-sign-docker@main
         with:
           registry: ghcr.io
@@ -356,7 +372,7 @@ jobs:
           migrationsCacheScope: ${{ inputs.migrationsCacheScope }}
 
       - name: Trivy scan and DefectDojo upload
-        if: inputs.imageName != ''
+        if: inputs.imageName != '' && !inputs.parallelImageBuild
         uses: innago-property-management/Oui-DELIVER/.github/actions/trivy-defectdojo@main
         with:
           image-ref: ghcr.io/${{ github.repository_owner }}/${{ inputs.imageName }}:${{ needs.version.outputs.version }}
@@ -364,7 +380,7 @@ jobs:
           dd-api-key: ${{ vars.DEFECTDOJO_API_KEY }}
 
       - name: Update ArgoCD
-        if: inputs.imageName != ''
+        if: inputs.imageName != '' && !inputs.parallelImageBuild
         uses: innago-property-management/Oui-DELIVER/.github/actions/update-argocd@main
         with:
           githubToken: ${{ secrets.githubToken }}
@@ -387,6 +403,73 @@ jobs:
           echo "| Skip Tests | ${{ needs.detect.outputs.skip_tests }} |" >> $GITHUB_STEP_SUMMARY
           echo "| Has Package | ${{ needs.detect.outputs.has_package }} |" >> $GITHUB_STEP_SUMMARY
           echo "| Has Docker | ${{ needs.detect.outputs.has_docker }} |" >> $GITHUB_STEP_SUMMARY
+
+  # parallelImageBuild: the image is built, pushed, signed and scanned alongside Build and Test instead of after it.
+  image:
+    if: inputs.imageName != '' && inputs.parallelImageBuild
+    runs-on: ${{ inputs.runner || 'ubuntu-latest' }}
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+    needs: [version, detect]
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+
+      - name: Publish Container Image
+        uses: innago-property-management/Oui-DELIVER/.github/actions/build-publish-sign-docker@main
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.githubToken }}
+          version: ${{ needs.version.outputs.version }}
+          imageName: ${{ inputs.imageName }}
+          organizationName: ${{ github.repository_owner }}
+          imageTitle: ${{ github.event.repository.name }}
+          imageDescription: ${{ github.event.repository.description }}
+          repositoryUrl: ${{ github.event.repository.html_url }}
+          sha: ${{ github.sha }}
+          cosignKey: ${{ secrets.cosignKey }}
+          cosignPassword: ${{ secrets.cosignPassword }}
+          buildArgs: |
+            NUGET_SOURCE_NAME=github
+            NUGET_SOURCE_URL=https://nuget.pkg.github.com/innago-property-management/index.json
+            NUGET_USERNAME=${{ github.actor }}
+            ${{ inputs.extraBuildArgs }}
+          secrets: |
+            nuget_password=${{ secrets.githubToken }}
+          dockerfilePath: ${{ inputs.dockerfilePath }}
+          migrationsDockerfileContext: ${{ inputs.migrationsDockerfileContext }}
+          migrationsDockerfilePath: ${{ inputs.migrationsDockerfilePath }}
+          target: ${{ inputs.target }}
+          migrationsTarget: ${{ inputs.migrationsTarget }}
+          cacheScope: ${{ inputs.cacheScope }}
+          migrationsCacheScope: ${{ inputs.migrationsCacheScope }}
+
+      - name: Trivy scan and DefectDojo upload
+        uses: innago-property-management/Oui-DELIVER/.github/actions/trivy-defectdojo@main
+        with:
+          image-ref: ghcr.io/${{ github.repository_owner }}/${{ inputs.imageName }}:${{ needs.version.outputs.version }}
+          dd-url: ${{ vars.DEFECTDOJO_URL }}
+          dd-api-key: ${{ vars.DEFECTDOJO_API_KEY }}
+
+  # parallelImageBuild: deploy only once both the tests (build) and the image (image) have succeeded.
+  update_argocd:
+    if: inputs.imageName != '' && inputs.parallelImageBuild
+    runs-on: ${{ inputs.runner || 'ubuntu-latest' }}
+    permissions:
+      contents: read
+    needs: [version, build, image]
+    timeout-minutes: 10
+    steps:
+      - name: Update ArgoCD
+        uses: innago-property-management/Oui-DELIVER/.github/actions/update-argocd@main
+        with:
+          githubToken: ${{ secrets.githubToken }}
+          repoName: ${{ inputs.argoCdRepoName }}
+          version: ${{ needs.version.outputs.version }}
+          folderName: ${{ inputs.folderName || github.event.repository.name }}
 
   generate_provenance:
     needs: build
