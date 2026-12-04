@@ -54,7 +54,8 @@ jobs:
 
   security:
     uses: ./.github/workflows/security-checks.yml
-    secrets: inherit
+    secrets:
+      githubToken: ${{ secrets.githubToken }}
 
   build-and-test:
     needs: [detect]
@@ -87,7 +88,9 @@ jobs:
         run: go vet ./...
 
       - name: Run tests
-        run: go test ${{ inputs.test_flags }} ./...
+        env:
+          TEST_FLAGS: ${{ inputs.test_flags }}
+        run: go test ${TEST_FLAGS} ./...
 
   lint:
     needs: [detect]

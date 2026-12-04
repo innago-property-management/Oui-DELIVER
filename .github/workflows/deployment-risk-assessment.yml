@@ -63,12 +63,15 @@ jobs:
           path: oui-deliver-checkout
 
       - name: Check MCP risk assessment endpoint
+        env:
+          MCP_URL: ${{ secrets.mcpUrl }}
+          WAF_API_KEY: ${{ secrets.wafApiKey }}
         run: |
           set -euo pipefail
 
           MAX_RETRIES=3
           RETRY_DELAY=2
-          ENDPOINT="${{ secrets.mcpUrl }}/health"
+          ENDPOINT="${MCP_URL}/health"
 
           echo "Testing MCP endpoint: $ENDPOINT"
 
@@ -78,7 +81,7 @@ jobs:
             HTTP_CODE=$(curl -s -o /tmp/response.txt -w "%{http_code}" \
               --connect-timeout 10 \
               --max-time 30 \
-              --header "x-api-key: ${{ secrets.wafApiKey }}" \
+              --header "x-api-key: ${WAF_API_KEY}" \
               "$ENDPOINT") || HTTP_CODE=000
 
             if [ "$HTTP_CODE" -eq 200 ]; then

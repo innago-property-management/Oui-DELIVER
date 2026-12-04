@@ -42,7 +42,8 @@ jobs:
 
   security:
     uses: ./.github/workflows/security-checks.yml
-    secrets: inherit
+    secrets:
+      githubToken: ${{ secrets.githubToken }}
   vulnerabilities:
     needs: [detect]
     if: needs.detect.outputs.deps_changed == 'true' || needs.detect.result != 'success'

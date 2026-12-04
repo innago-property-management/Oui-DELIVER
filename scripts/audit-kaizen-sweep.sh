@@ -164,7 +164,8 @@ for REPO in $REPOS; do
     else
         log "${YELLOW}DRIFT DETECTED${NC}"
         DRIFT_REPOS+=("$REPO")
-        DRIFT_DETAILS["$REPO"]=$(IFS=';'; echo "${ISSUES[*]}")
+        JOINED_ISSUES=$(printf "%s;" "${ISSUES[@]}")
+        DRIFT_DETAILS["$REPO"]="${JOINED_ISSUES%;}"
 
         if ! $JSON_OUTPUT; then
             for ISSUE in "${ISSUES[@]}"; do

@@ -16,4 +16,5 @@ jobs:
   security:
     if: github.event.pull_request.draft == false || contains(github.event.pull_request.labels.*.name, 'ci:run')
     uses: ./.github/workflows/security-checks.yml
-    secrets: inherit
+    secrets:
+      githubToken: ${{ secrets.GITHUB_TOKEN }}

@@ -44,7 +44,8 @@ jobs:
 
   security:
     uses: ./.github/workflows/security-checks.yml
-    secrets: inherit
+    secrets:
+      githubToken: ${{ secrets.githubToken }}
   format-check:
     needs: [detect]
     if: needs.detect.outputs.docs_only != 'true'
@@ -93,7 +94,9 @@ jobs:
           node-version: ${{ inputs.node_version }}
           cache: 'npm'
       - run: npm ci --legacy-peer-deps
-      - run: NODE_OPTIONS=--max-old-space-size=8192 npm run chromatic -- --project-token=${{ secrets.chromatic_token }} --only-changed
+      - run: NODE_OPTIONS=--max-old-space-size=8192 npm run chromatic -- --project-token="${CHROMATIC_TOKEN}" --only-changed
+        env:
+          CHROMATIC_TOKEN: ${{ secrets.chromatic_token }}
 
   vulnerability-check:
     needs: [detect]

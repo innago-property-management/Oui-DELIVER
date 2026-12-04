@@ -27,13 +27,16 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Check MCP risk assessment endpoint
+        env:
+          MCP_URL: ${{ secrets.DEPLOYMENT_RISK_MCP_URL }}
+          WAF_API_KEY: ${{ secrets.DEPLOYMENT_RISK_WAF_KEY }}
         run: |
           set -euo pipefail
-          echo "Testing MCP endpoint: ${{ secrets.DEPLOYMENT_RISK_MCP_URL }}/health"
+          echo "Testing MCP endpoint: ${MCP_URL}/health"
           
           HTTP_CODE=$(curl -s -o /tmp/response.txt -w "%{http_code}" \
-            --header "x-api-key: ${{ secrets.DEPLOYMENT_RISK_WAF_KEY }}" \
-            "${{ secrets.DEPLOYMENT_RISK_MCP_URL }}/health")
+            --header "x-api-key: ${WAF_API_KEY}" \
+            "${MCP_URL}/health")
           
           echo "HTTP Status Code: $HTTP_CODE"
           echo "Response Body:"

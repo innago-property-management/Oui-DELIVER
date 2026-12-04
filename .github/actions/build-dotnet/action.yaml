@@ -94,6 +94,7 @@ runs:
         # .NET SDK 10.0.404 makes `dotnet test` exit 1 when the VSTest session directory (/run/user/<uid>/...) on the
         # runner is readable by other users, even though every test passed. The runner is single-tenant, so skip the check.
         VSTEST_DISABLE_ARTIFACTS_DIRECTORY_VERIFICATION: "1"
+        ORGANIZATION: ${{ inputs.organization }}
       run: |
         set -euo pipefail
         # Add GitHub Packages source idempotently (remove first so re-runs on
@@ -103,7 +104,7 @@ runs:
         fi
         dotnet nuget add source \
           --name "github" \
-          "https://nuget.pkg.github.com/${{ inputs.organization }}/index.json"
+          "https://nuget.pkg.github.com/${ORGANIZATION}/index.json"
         
         dotnet restore
         # Analyzers are a large share of compile time and are already disabled in the

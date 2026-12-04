@@ -9,6 +9,10 @@ updates:
     directory: "/" # Location of package manifests
     schedule:
       interval: "weekly"
+    # Wait before proposing newly published versions, so a compromised or
+    # broken release has time to be detected and yanked upstream.
+    cooldown:
+      default-days: 7
     # Pin until upstream regression is fixed.
     # v1.0.83+ subprocess isolation + v1.0.89 OIDC env stripping prevent
     # the Anthropic SDK subprocess from seeing the API key.

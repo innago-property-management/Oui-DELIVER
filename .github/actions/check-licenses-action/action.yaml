@@ -64,4 +64,6 @@ runs:
     - name: Output to markdown
       if: always()
       shell: bash
-      run: echo "${{ steps.table.outputs.table }}" >> $GITHUB_STEP_SUMMARY
+      env:
+        TABLE: ${{ steps.table.outputs.table }}
+      run: echo "${TABLE}" >> $GITHUB_STEP_SUMMARY

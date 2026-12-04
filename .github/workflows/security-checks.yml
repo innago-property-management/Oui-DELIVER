@@ -31,15 +31,16 @@ jobs:
         env:
           DD_URL: ${{ vars.DEFECTDOJO_URL }}
           DD_API_KEY: ${{ vars.DEFECTDOJO_API_KEY }}
+          EVENT_REPO_NAME: ${{ github.event.repository.name }}
         run: |
           [[ -f semgrep.sarif && -n "${DD_URL:-}" && -n "${DD_API_KEY:-}" ]] || exit 0
           curl -sf -X POST "${DD_URL}/api/v2/reimport-scan/" \
             -H "Authorization: Token ${DD_API_KEY}" \
             -F "scan_type=SARIF" \
             -F "file=@semgrep.sarif" \
-            -F "product_name=${{ github.event.repository.name }}" \
+            -F "product_name=${EVENT_REPO_NAME}" \
             -F "product_type_name=Innago" \
-            -F "engagement_name=${{ github.ref_name }}" \
+            -F "engagement_name=${GITHUB_REF_NAME}" \
             -F "auto_create_context=true" \
             -F "close_old_findings=true" || true
 
@@ -57,8 +58,8 @@ jobs:
           DD_URL: ${{ vars.DEFECTDOJO_URL }}
           DD_API_KEY: ${{ vars.DEFECTDOJO_API_KEY }}
         run: |
-          REPO_NAME=$(echo "${{ github.repository }}" | cut -d '/' -f 2)
-          WORK_DIR="/__w/${{ github.repository_owner }}/${REPO_NAME}"
+          REPO_NAME=$(echo "${GITHUB_REPOSITORY}" | cut -d '/' -f 2)
+          WORK_DIR="/__w/${GITHUB_REPOSITORY_OWNER}/${REPO_NAME}"
           CONTAINER_WORK_DIR="/__w/${REPO_NAME}/${REPO_NAME}"
           git config --global --add safe.directory "$WORK_DIR"
           git config --global --add safe.directory "$CONTAINER_WORK_DIR"
@@ -72,7 +73,7 @@ jobs:
               -F "file=@gitleaks.json" \
               -F "product_name=${REPO_NAME}" \
               -F "product_type_name=Innago" \
-              -F "engagement_name=${{ github.ref_name }}" \
+              -F "engagement_name=${GITHUB_REF_NAME}" \
               -F "auto_create_context=true" || true
           fi
           exit ${GITLEAKS_EXIT:-0}

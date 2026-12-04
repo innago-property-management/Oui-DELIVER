@@ -51,9 +51,11 @@ jobs:
           python-version: '3.12'
 
       - name: verify the checker is present
+        env:
+          CHECKER_REF: ${{ inputs.checkerRef || 'main' }}
         run: |-
           test -f .oui/.github/scripts/pr_metadata_check.py || {
-            echo "::error::checker not found at the ref '${{ inputs.checkerRef || 'main' }}'. \
+            echo "::error::checker not found at the ref '${CHECKER_REF}'. \
           Pass checkerRef if this workflow is running from a branch."
             exit 1; }
 
@@ -108,6 +110,7 @@ jobs:
       - name: publish a neutral check run
         env:
           GH_TOKEN: ${{ github.token }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |-
           set -euo pipefail
           summary=$(python -c "import json;print(json.load(open('/tmp/verdict.json'))['summary'])")
@@ -131,7 +134,7 @@ jobs:
           # Always neutral. This check has no failure state by design.
           gh api --method POST "repos/${GITHUB_REPOSITORY}/check-runs" \
             -f name='delivery metadata' \
-            -f head_sha='${{ github.event.pull_request.head.sha }}' \
+            -f head_sha="${PR_HEAD_SHA}" \
             -f status='completed' \
             -f conclusion='neutral' \
             -f output[title]="${summary}" \

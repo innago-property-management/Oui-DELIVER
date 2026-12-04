@@ -54,12 +54,14 @@ runs:
     - name: Detect release context
       id: context
       shell: bash
+      env:
+        DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
       run: |
         set -euo pipefail
-        if [[ "${{ github.ref }}" == "refs/heads/main" ]] || \
-           [[ "${{ github.ref }}" == "refs/heads/master" ]] || \
-           [[ "${{ github.ref }}" == refs/heads/${{ github.event.repository.default_branch }} ]] || \
-           [[ "${{ github.ref }}" == refs/tags/* ]]; then
+        if [[ "${GITHUB_REF}" == "refs/heads/main" ]] || \
+           [[ "${GITHUB_REF}" == "refs/heads/master" ]] || \
+           [[ "${GITHUB_REF}" == refs/heads/${DEFAULT_BRANCH} ]] || \
+           [[ "${GITHUB_REF}" == refs/tags/* ]]; then
           echo "is_release=true" >> $GITHUB_OUTPUT
         else
           echo "is_release=false" >> $GITHUB_OUTPUT
@@ -140,12 +142,16 @@ runs:
     - name: Decide test skip
       id: decide
       shell: bash
+      env:
+        IS_RELEASE: ${{ steps.context.outputs.is_release }}
+        HAS_DOCKER: ${{ steps.detect.outputs.has_docker }}
+        HAS_PACKAGE: ${{ steps.detect.outputs.has_package }}
       run: |
         set -euo pipefail
         # Skip tests on release if Docker-only (no packages to publish)
-        if [[ "${{ steps.context.outputs.is_release }}" == "true" ]] && \
-           [[ "${{ steps.detect.outputs.has_docker }}" == "true" ]] && \
-           [[ "${{ steps.detect.outputs.has_package }}" == "false" ]]; then
+        if [[ "${IS_RELEASE}" == "true" ]] && \
+           [[ "${HAS_DOCKER}" == "true" ]] && \
+           [[ "${HAS_PACKAGE}" == "false" ]]; then
           echo "skip_tests=true" >> $GITHUB_OUTPUT
           echo "::notice::Decision: Skip tests (Docker-only on release, tests passed in PR)"
         else
